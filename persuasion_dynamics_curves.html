@@ -1,0 +1,223 @@
+
+<div style="padding: 1rem 0; font-family: var(--font-sans);">
+  <h2 class="sr-only">منحنيات ديناميكيات الإقناع الإشرافي عبر الزمن</h2>
+
+  <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; font-size: 12px;">
+    <span style="display:flex;align-items:center;gap:4px;"><span style="width:28px;height:3px;background:#3B8BD4;display:inline-block;border-radius:2px;"></span>قبول القناعة</span>
+    <span style="display:flex;align-items:center;gap:4px;"><span style="width:28px;height:3px;background:#D85A30;display:inline-block;border-radius:2px;"></span>مقاومة التغيير</span>
+    <span style="display:flex;align-items:center;gap:4px;"><span style="width:28px;height:3px;background:#1D9E75;display:inline-block;border-radius:2px;border-top: 2px dashed #1D9E75;background:none;"></span>الانفتاح الإشرافي</span>
+    <span style="display:flex;align-items:center;gap:4px;"><span style="width:28px;height:3px;background:#BA7517;display:inline-block;border-radius:2px;"></span>التوتر المعرفي</span>
+    <span style="display:flex;align-items:center;gap:4px;"><span style="width:28px;height:3px;background:#7F77DD;display:inline-block;border-radius:2px;border-top: 2px dotted #7F77DD;background:none;"></span>الالتزام السلوكي</span>
+  </div>
+
+  <div style="position:relative; width:100%; height:420px;">
+    <canvas id="persuasionChart" role="img" aria-label="منحنيات خمسة تظهر تطور قبول القناعة والمقاومة والانفتاح والتوتر المعرفي والالتزام السلوكي عبر مراحل النقاش الإشرافي">
+      بيانات منحنيات الإقناع: قبول القناعة يرتفع تدريجياً مع انخفاض المقاومة، والالتزام السلوكي يظهر متأخراً بعد حل التوتر المعرفي.
+    </canvas>
+  </div>
+
+  <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:center; margin-top:12px;">
+    <button onclick="setScenario('gradual')" id="btn-gradual" style="font-size:12px;">إقناع تدريجي</button>
+    <button onclick="setScenario('resistant')" id="btn-resistant" style="font-size:12px;">مقاومة عالية</button>
+    <button onclick="setScenario('quick')" id="btn-quick" style="font-size:12px;">قبول سريع</button>
+    <button onclick="sendPrompt('اشرح لي ديناميكيات الإقناع الإشرافي وكيف أوظف هذه المنحنيات في زياراتي الصفية ↗')" style="font-size:12px; border-color: var(--color-border-info); color: var(--color-text-info);">كيف أوظفها؟ ↗</button>
+  </div>
+
+  <div id="phase-labels" style="display:flex; justify-content:space-between; font-size:11px; color:var(--color-text-secondary); margin-top:8px; padding:0 52px 0 60px;">
+    <span>الافتتاح</span>
+    <span>الاستكشاف</span>
+    <span>التوتر</span>
+    <span>الانكسار</span>
+    <span>التثبيت</span>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const T = [0,1,2,3,4,5,6,7,8,9,10];
+
+const scenarios = {
+  gradual: {
+    acceptance:   [5, 8, 12, 20, 32, 48, 62, 74, 82, 88, 92],
+    resistance:   [85,80, 72, 60, 50, 38, 28, 20, 14,  9,  6],
+    openness:     [30,35, 42, 50, 58, 65, 72, 78, 82, 85, 87],
+    tension:      [10,18, 30, 48, 62, 58, 44, 28, 16,  9,  5],
+    commitment:   [0,  0,  2,  5,  8, 15, 28, 45, 62, 75, 84],
+  },
+  resistant: {
+    acceptance:   [4,  5,  6,  9, 14, 22, 36, 52, 66, 76, 83],
+    resistance:   [92, 90, 88, 82, 74, 62, 48, 34, 22, 14,  9],
+    openness:     [15, 18, 20, 25, 32, 42, 55, 66, 75, 80, 84],
+    tension:      [8, 20, 38, 60, 78, 75, 60, 42, 25, 13,  6],
+    commitment:   [0,  0,  0,  0,  2,  5, 14, 30, 50, 68, 80],
+  },
+  quick: {
+    acceptance:   [15, 30, 50, 68, 80, 88, 92, 94, 95, 96, 97],
+    resistance:   [60, 42, 25, 14,  8,  5,  3,  2,  2,  1,  1],
+    openness:     [55, 65, 76, 84, 88, 90, 92, 93, 94, 94, 95],
+    tension:      [12, 22, 34, 38, 30, 18, 10,  6,  4,  3,  2],
+    commitment:   [0,  5, 18, 40, 62, 76, 84, 88, 91, 93, 94],
+  }
+};
+
+const labels = ['0','1','2','3','4','5','6','7','8','9','10'];
+const xLabels = ['بداية\n0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'نهاية\n10'];
+
+let chart;
+
+function makeDatasets(s) {
+  const d = scenarios[s];
+  return [
+    {
+      label: 'قبول القناعة',
+      data: d.acceptance,
+      borderColor: '#3B8BD4',
+      backgroundColor: 'rgba(59,139,212,0.07)',
+      borderWidth: 2.5,
+      pointRadius: 3,
+      pointHoverRadius: 6,
+      tension: 0.45,
+      fill: false,
+    },
+    {
+      label: 'مقاومة التغيير',
+      data: d.resistance,
+      borderColor: '#D85A30',
+      backgroundColor: 'rgba(216,90,48,0.06)',
+      borderWidth: 2.5,
+      pointRadius: 3,
+      pointHoverRadius: 6,
+      tension: 0.45,
+      fill: false,
+    },
+    {
+      label: 'الانفتاح الإشرافي',
+      data: d.openness,
+      borderColor: '#1D9E75',
+      borderDash: [6,4],
+      backgroundColor: 'rgba(29,158,117,0.05)',
+      borderWidth: 2,
+      pointRadius: 3,
+      pointStyle: 'triangle',
+      tension: 0.42,
+      fill: false,
+    },
+    {
+      label: 'التوتر المعرفي',
+      data: d.tension,
+      borderColor: '#BA7517',
+      backgroundColor: 'rgba(186,117,23,0.07)',
+      borderWidth: 2,
+      pointRadius: 3,
+      pointHoverRadius: 6,
+      tension: 0.38,
+      fill: false,
+    },
+    {
+      label: 'الالتزام السلوكي',
+      data: d.commitment,
+      borderColor: '#7F77DD',
+      borderDash: [3,3],
+      backgroundColor: 'rgba(127,119,221,0.06)',
+      borderWidth: 2,
+      pointRadius: 3,
+      pointStyle: 'rect',
+      tension: 0.5,
+      fill: false,
+    }
+  ];
+}
+
+function setScenario(name) {
+  ['gradual','resistant','quick'].forEach(n => {
+    document.getElementById('btn-'+n).style.background = '';
+    document.getElementById('btn-'+n).style.color = '';
+  });
+  const btn = document.getElementById('btn-'+name);
+  btn.style.background = 'var(--color-background-info)';
+  btn.style.color = 'var(--color-text-info)';
+
+  chart.data.datasets = makeDatasets(name);
+  chart.update('active');
+}
+
+const ctx = document.getElementById('persuasionChart').getContext('2d');
+
+// Phase background plugin
+const phasePlugin = {
+  id: 'phases',
+  beforeDraw(chart) {
+    const {ctx, chartArea, scales} = chart;
+    if (!chartArea) return;
+    const phases = [
+      {from:0, to:2, color:'rgba(59,139,212,0.04)'},
+      {from:2, to:4, color:'rgba(186,117,23,0.05)'},
+      {from:4, to:6, color:'rgba(216,90,48,0.05)'},
+      {from:6, to:8, color:'rgba(29,158,117,0.05)'},
+      {from:8, to:10, color:'rgba(127,119,221,0.05)'},
+    ];
+    phases.forEach(p => {
+      const x1 = scales.x.getPixelForValue(p.from);
+      const x2 = scales.x.getPixelForValue(p.to);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(x1, chartArea.top, x2-x1, chartArea.height);
+    });
+  }
+};
+
+chart = new Chart(ctx, {
+  type: 'line',
+  data: {
+    labels,
+    datasets: makeDatasets('gradual')
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        rtl: true,
+        titleFont: { size: 12 },
+        bodyFont: { size: 11 },
+        callbacks: {
+          title: (items) => `الدقيقة / المرحلة: ${items[0].label}`,
+          label: (item) => ` ${item.dataset.label}: ${Math.round(item.raw)}%`
+        }
+      }
+    },
+    scales: {
+      x: {
+        title: {
+          display: true,
+          text: 'الزمن (مراحل النقاش الإشرافي)',
+          font: { size: 12 },
+          color: '#888780'
+        },
+        grid: { color: 'rgba(136,135,128,0.12)' },
+        ticks: { font: { size: 11 }, color: '#888780' }
+      },
+      y: {
+        min: 0,
+        max: 100,
+        title: {
+          display: true,
+          text: 'شدة المتغير (%)',
+          font: { size: 12 },
+          color: '#888780'
+        },
+        grid: { color: 'rgba(136,135,128,0.12)' },
+        ticks: {
+          font: { size: 11 },
+          color: '#888780',
+          callback: v => v + '%'
+        }
+      }
+    }
+  },
+  plugins: [phasePlugin]
+});
+
+setScenario('gradual');
+</script>
